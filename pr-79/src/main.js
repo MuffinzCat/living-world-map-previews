@@ -69,7 +69,11 @@ function cancelPlacement(message = "Placement cancelled.") { if (!pendingPlaceme
 function ensureCurrentJSON() { return dataOutput.value === lastJSON || applyJSON(false); }
 function applyJSON(reset = true) {
   try {
-    if (reset) document.dispatchEvent(new CustomEvent("history-action-start"));
+    if (reset) {
+      document.dispatchEvent(new CustomEvent("history-action-start", {
+        detail: { state: serialiseWorld(world) },
+      }));
+    }
     world = validateWorld(JSON.parse(dataOutput.value));
     pendingPlacement = null;
     updatePlacementUI();

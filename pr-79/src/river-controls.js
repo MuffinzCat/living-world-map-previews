@@ -40,7 +40,7 @@ function refreshHandles() {
     return;
   }
   editControls.hidden = false;
-  removePointButton.disabled = selectedPointIndex === null || river.points.length <= 2;
+  removePointButton.disabled = selectedPointIndex === null && river.points.length <= 2;
   const layer = document.createElementNS(map.namespaceURI, "g");
   layer.setAttribute("class", "river-edit-layer");
   river.points.forEach((point, index) => {
@@ -64,6 +64,7 @@ function applyEdit(change, message) {
   document.dispatchEvent(new CustomEvent("history-action-finish"));
   status.textContent = message;
   refreshHandles();
+  showToolOptions(riverControls, riverButton);
 }
 
 function updateRiverPath(world, river) {
@@ -115,7 +116,12 @@ addPointButton.addEventListener("click", () => {
 });
 
 removePointButton.addEventListener("click", () => {
-  if (!selectedRiverId || selectedPointIndex === null) return;
+  if (!selectedRiverId) return;
+  if (selectedPointIndex === null) {
+    const river = worldData().rivers.find(item => item.id === selectedRiverId);
+    if (!river || river.points.length <= 2) return;
+    selectedPointIndex = Math.floor(river.points.length / 2);
+  }
   applyEdit(world => {
     removeRiverPoint(world, selectedRiverId, selectedPointIndex);
     selectedPointIndex = null;
@@ -157,6 +163,8 @@ map.addEventListener("pointerdown", event => {
   selectedPointIndex = bendGesture.index;
   document.dispatchEvent(new CustomEvent("history-action-start"));
   map.setPointerCapture(event.pointerId);
+  editControls.hidden = false;
+  removePointButton.disabled = false;
   refreshHandles();
   event.preventDefault();
   event.stopPropagation();
@@ -177,11 +185,15 @@ map.addEventListener("pointermove", event => {
 
 function finishBend(event) {
   if (!bendGesture || bendGesture.pointerId !== event.pointerId) return;
+  selectedPointIndex = bendGesture.index;
   bendGesture = null;
   document.dispatchEvent(new CustomEvent("history-action-finish"));
   document.dispatchEvent(new CustomEvent("history-restore", { detail: { state: dataOutput.value } }));
   status.textContent = "River bend point moved.";
   refreshHandles();
+  editControls.hidden = false;
+  removePointButton.disabled = false;
+  showToolOptions(riverControls, riverButton);
 }
 
 map.addEventListener("pointerup", finishBend);

@@ -44,6 +44,7 @@ function applyEdit(change, message) {
   status.textContent = message;
   refreshOptions();
   refreshHandles();
+  showToolOptions(roadsControls, roadsButton);
 }
 function refreshHandles() {
   map.querySelectorAll(".road-edit-layer").forEach(node => node.remove());
@@ -59,7 +60,7 @@ function refreshHandles() {
     return;
   }
   editControls.hidden = false;
-  removePointButton.disabled = selectedPointIndex === null;
+  removePointButton.disabled = selectedPointIndex === null && road.points.length !== 1;
   const layer = document.createElementNS(map.namespaceURI, "g");
   layer.setAttribute("class", "road-edit-layer");
   road.points.forEach((point, index) => {
@@ -130,7 +131,12 @@ addPointButton.addEventListener("click", () => {
   }, "Road bend point added.");
 });
 removePointButton.addEventListener("click", () => {
-  if (!selectedRoadId || selectedPointIndex === null) return;
+  if (!selectedRoadId) return;
+  if (selectedPointIndex === null) {
+    const road = worldData().roads.find(item => item.id === selectedRoadId);
+    if (!road || road.points.length !== 1) return;
+    selectedPointIndex = 0;
+  }
   applyEdit(world => {
     removeRoadPoint(world, selectedRoadId, selectedPointIndex);
     selectedPointIndex = null;
@@ -164,6 +170,8 @@ map.addEventListener("pointerdown", event => {
   bendGesture = { pointerId: event.pointerId, index };
   document.dispatchEvent(new CustomEvent("history-action-start"));
   map.setPointerCapture(event.pointerId);
+  editControls.hidden = false;
+  removePointButton.disabled = false;
   refreshHandles();
   event.preventDefault();
   event.stopPropagation();
@@ -183,11 +191,15 @@ map.addEventListener("pointermove", event => {
 });
 function finishBend(event) {
   if (!bendGesture || bendGesture.pointerId !== event.pointerId) return;
+  selectedPointIndex = bendGesture.index;
   bendGesture = null;
   document.dispatchEvent(new CustomEvent("history-action-finish"));
   document.dispatchEvent(new CustomEvent("history-restore", { detail: { state: dataOutput.value } }));
   status.textContent = "Road bend point moved.";
   refreshHandles();
+  editControls.hidden = false;
+  removePointButton.disabled = false;
+  showToolOptions(roadsControls, roadsButton);
 }
 map.addEventListener("pointerup", finishBend);
 map.addEventListener("pointercancel", finishBend);

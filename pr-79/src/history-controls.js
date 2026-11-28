@@ -17,9 +17,9 @@ function updateControls() {
   redoButton.disabled = !history.canRedo;
   limitInput.value = String(history.limit);
 }
-function beginAction() {
+function beginAction(event) {
   if (!history || restoring || stateBeforeAction !== null) return;
-  stateBeforeAction = currentState();
+  stateBeforeAction = event?.detail?.state ?? currentState();
 }
 function finishAction() {
   if (!history || restoring || stateBeforeAction === null) return;

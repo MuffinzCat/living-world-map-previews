@@ -1,3 +1,4 @@
+import { commitMountainStroke } from "./terrain-generation.js";
 export const CURRENT_FORMAT_VERSION = 2;
 
 export const DEFAULT_INITIAL_VIEW = Object.freeze({ x: -600, y: -400, width: 1200, height: 800 });
@@ -189,6 +190,18 @@ export function migrateWorld(input) {
   migrateObjectIds(world);
   world.mountainRanges = world.mountainRanges.map(item => ({ ...item, type: undefined })).map(({ type, ...item }) => item);
   world.brushStrokes = world.brushStrokes.map(stroke => ({ ...stroke, type: canonicalType(stroke?.type) }));
+  const riverIds = new Set();
+  world.rivers = world.rivers.map((river, index) => {
+    if (!isRecord(river)) return river;
+    if (Object.hasOwn(river, "id") && (typeof river.id !== "string" || !river.id.trim())) return river;
+    let id = typeof river.id === "string" ? river.id : `river-${index + 1}`;
+    if (!Object.hasOwn(river, "id")) {
+      let suffix = 2;
+      while (riverIds.has(id)) id = `river-${index + 1}-${suffix++}`;
+    }
+    riverIds.add(id);
+    return { ...river, id };
+  });
   const strokeIds = new Set();
   world.brushStrokes = world.brushStrokes.map((stroke, index) => {
     let id = typeof stroke.id === "string" && stroke.id.trim() ? stroke.id : `stroke-${index + 1}`;
@@ -197,6 +210,22 @@ export function migrateWorld(input) {
     strokeIds.add(id);
     return { ...stroke, id };
   });
+  const legacyRanges = world.mountainRanges;
+  world.mountainRanges = [];
+  const usedRangeIds = new Set(world.brushStrokes.map(stroke => stroke.id));
+  for (let index = 0; index < legacyRanges.length; index += 1) {
+    const range = legacyRanges[index];
+    if (!isRecord(range) || !Array.isArray(range.points)) continue;
+    let id = `legacy-mountain-range-${index + 1}`;
+    let suffix = 2;
+    while (usedRangeIds.has(id)) id = `legacy-mountain-range-${index + 1}-${suffix++}`;
+    usedRangeIds.add(id);
+    const stroke = { id, type: "mountainRange", size: range.size ?? 40, points: clone(range.points) };
+    commitMountainStroke(world, stroke);
+  }
+  for (const stroke of world.brushStrokes) {
+    if (stroke.type === "mountainRange") commitMountainStroke(world, stroke);
+  }
 
   if (input.formatVersion === undefined || input.formatVersion === 1) {
     const canvas = input.canvas;
@@ -317,8 +346,12 @@ export function validateWorld(input) {
   });
 
   world.rivers.forEach((item, index) => {
-    requireRecord(item, `rivers[${index}]`);
-    validatePoints(item.points, `rivers[${index}].points`);
+    const path = `rivers[${index}]`;
+    requireRecord(item, path);
+    requireString(item.id, `${path}.id`, { allowEmpty: false });
+    if (world.rivers.slice(0, index).some(river => river.id === item.id)) throw new Error(`${path}.id must be unique.`);
+    validatePoints(item.points, `${path}.points`);
+    if (item.points.length < 2) throw new Error(`${path}.points must contain at least two points.`);
   });
   for (const [collection, prefix] of [["forests", "forest"], ["mountains", "mountain"]]) {
     const ids = new Set();

@@ -40,7 +40,7 @@ function refreshHandles() {
     return;
   }
   editControls.hidden = false;
-  removePointButton.disabled = selectedPointIndex === null && river.points.length <= 2;
+  removePointButton.disabled = river.points.length <= 2 || selectedPointIndex === null;
   const layer = document.createElementNS(map.namespaceURI, "g");
   layer.setAttribute("class", "river-edit-layer");
   river.points.forEach((point, index) => {
@@ -192,7 +192,8 @@ function finishBend(event) {
   status.textContent = "River bend point moved.";
   refreshHandles();
   editControls.hidden = false;
-  removePointButton.disabled = false;
+  const river = worldData().rivers.find(item => item.id === selectedRiverId);
+  removePointButton.disabled = !river || river.points.length <= 2 || selectedPointIndex === null;
   showToolOptions(riverControls, riverButton);
 }
 

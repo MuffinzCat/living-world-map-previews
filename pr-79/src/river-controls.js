@@ -89,7 +89,10 @@ function cancelRiver(message = "River operation cancelled.") {
   status.textContent = message;
 }
 
-riverButton.addEventListener("click", () => showToolOptions(riverControls, riverButton));
+riverButton.addEventListener("click", () => {
+  showToolOptions(riverControls, riverButton);
+  refreshHandles();
+});
 cancelButton.addEventListener("click", () => cancelRiver());
 modeSelect.addEventListener("change", () => {
   smoothnessInput.disabled = modeSelect.value !== "draw";
@@ -123,7 +126,7 @@ document.addEventListener("river-selected", event => {
   selectedRiverId = event.detail.id;
   selectedPointIndex = null;
   refreshHandles();
-  if (selectedRiverId) showToolOptions(riverControls, riverButton);
+  if (selectedRiverId) queueMicrotask(() => showToolOptions(riverControls, riverButton));
 });
 
 document.addEventListener("river-click", event => {

@@ -4,6 +4,7 @@ import {
   duplicateObjects,
   editSettlement,
 } from "./editor-actions.js";
+import { showToolOptions } from "./tool-options.js";
 
 const map = document.querySelector("#map");
 const dataOutput = document.querySelector("#world-data");
@@ -277,6 +278,12 @@ map.addEventListener("pointerdown", event => {
     else selected = selected.some(item => item.kind === target.kind && item.id === target.id) ? selected : [target];
     document.dispatchEvent(new CustomEvent("road-selected", { detail: { id: target.kind === "road" ? target.id : null } }));
     document.dispatchEvent(new CustomEvent("river-selected", { detail: { id: target.kind === "river" ? target.id : null } }));
+    if (target.kind === "road") {
+      showToolOptions(document.querySelector("#roads-controls"), document.querySelector("#roads-mode"));
+    }
+    if (target.kind === "river") {
+      showToolOptions(document.querySelector("#river-controls"), document.querySelector("#river-mode"));
+    }
     if (target.kind === "road" && alreadySelected && !event.shiftKey) {
       document.dispatchEvent(new CustomEvent("road-click", { detail: { id: target.id, point: mapPoint(event) } }));
     }

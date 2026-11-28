@@ -104,6 +104,7 @@ cancelButton.addEventListener("click", () => cancelRoad());
 roadsButton.addEventListener("click", () => {
   document.querySelector('[data-mode="pan"]')?.click();
   showToolOptions(roadsControls, roadsButton);
+  refreshHandles();
 });
 createButton.addEventListener("click", () => {
   try {
@@ -139,7 +140,7 @@ document.addEventListener("road-selected", event => {
   selectedRoadId = event.detail.id;
   selectedPointIndex = null;
   refreshHandles();
-  if (selectedRoadId) showToolOptions(roadsControls, roadsButton);
+  if (selectedRoadId) queueMicrotask(() => showToolOptions(roadsControls, roadsButton));
 });
 document.addEventListener("road-click", event => {
   if (event.detail.id !== selectedRoadId) return;

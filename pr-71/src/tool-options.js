@@ -19,6 +19,12 @@ export function showToolOptions(content, trigger = null) {
   activeContent = content;
   activeTrigger = trigger;
   syncTriggerStates();
+  if (trigger) {
+    trigger.setAttribute("aria-expanded", "true");
+    if (trigger.matches('[data-mode="select"], [data-mode="brush"], [data-mode="river"], [data-mode="roads"], [data-placement], #roads-mode')) {
+      trigger.setAttribute("aria-pressed", "true");
+    }
+  }
 }
 
 export function hideToolOptions(content) {

@@ -9,6 +9,7 @@ let activeButton = null;
 function closePlacementFlyout() {
   hideToolOptions(placementFlyout);
   activeButton?.setAttribute("aria-expanded", "false");
+  activeButton?.setAttribute("aria-pressed", "false");
   activeButton = null;
 }
 
@@ -18,8 +19,9 @@ function openPlacementFlyout(button) {
   const settlement = button.dataset.placement === "settlement";
   placementTitle.textContent = settlement ? "Place settlement" : "Place mountain";
   settlementFields.hidden = !settlement;
-  showToolOptions(placementFlyout);
+  showToolOptions(placementFlyout, button);
   button.setAttribute("aria-expanded", "true");
+  button.setAttribute("aria-pressed", "true");
 }
 
 placementButtons.forEach(button => {

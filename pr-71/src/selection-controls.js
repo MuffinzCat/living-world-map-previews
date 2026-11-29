@@ -201,9 +201,9 @@ function finishBox(event) {
   refreshSelection();
   status.textContent = selected.length ? `${selected.length} objects selected.` : "Nothing selected.";
 }
-function startDrag(event, target) {
+function startDrag(event, target, alreadySelectedOverride = null) {
   if (event.shiftKey) return;
-  const alreadySelected = selected.some(item => item.kind === target.kind && item.id === target.id);
+  const alreadySelected = alreadySelectedOverride ?? selected.some(item => item.kind === target.kind && item.id === target.id);
   if (!alreadySelected) selected = [target];
   refreshSelection();
   const point = mapPoint(event);
@@ -305,7 +305,7 @@ map.addEventListener("pointerdown", event => {
       document.dispatchEvent(new CustomEvent("road-click", { detail: { id: target.id, point: mapPoint(event) } }));
     }
     refreshSelection();
-    if (target.kind !== "road" || event.shiftKey) startDrag(event, target);
+    if (target.kind !== "road" || event.shiftKey) startDrag(event, target, target.kind === "river" ? alreadySelected : null);
     event.preventDefault();
     event.stopImmediatePropagation();
     return;

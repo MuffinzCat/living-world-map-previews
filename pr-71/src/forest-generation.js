@@ -1,3 +1,5 @@
+import { pointWithinBrush } from "./terrain-generation.js";
+
 function hashString(value) {
   let hash = 2166136261;
   for (let index = 0; index < value.length; index += 1) {
@@ -111,15 +113,27 @@ export function previewForestLayout(world, stroke) {
 export function commitForestStroke(world, stroke) {
   if (!stroke.id) stroke.id = uniqueForestStrokeId(world);
   if (!world.brushStrokes.some(item => item.id === stroke.id)) world.brushStrokes.push(stroke);
+  for (const symbol of world.mountains ?? []) {
+    if (symbol.sourceId && pointWithinBrush([symbol.x, symbol.y], stroke)) symbol.suppressed = true;
+  }
   const generated = generateForestSymbols(world, stroke);
   const ids = new Set(world.forests.map(item => item.id));
   for (const symbol of generated) {
-    if (!ids.has(symbol.id)) world.forests.push(symbol);
+    if (!ids.has(symbol.id)) {
+      delete symbol.suppressed;
+      world.forests.push(symbol);
+    }
   }
   return world;
 }
 
 export function removeUnsupportedForestSymbols(world, replacementStroke) {
+  if (replacementStroke.type === "mountainRange") {
+    for (const symbol of world.forests) {
+      if (symbol.sourceId && pointWithinForest([symbol.x, symbol.y], replacementStroke)) symbol.suppressed = true;
+    }
+    return;
+  }
   if (!["land", "water"].includes(replacementStroke.type)) return;
   for (const symbol of world.forests) {
     if (!symbol.sourceId || symbol.suppressed) continue;

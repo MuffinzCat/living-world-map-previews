@@ -112,10 +112,14 @@ export function previewMountainLayout(world, stroke) {
 export function commitMountainStroke(world, stroke) {
   if (!stroke.id) stroke.id = uniqueStrokeId(world);
   if (!world.brushStrokes.some(item => item.id === stroke.id)) world.brushStrokes.push(stroke);
+  world.forests = (world.forests ?? []).filter(symbol =>
+    !symbol.sourceId || !pointWithinBrush([symbol.x, symbol.y], stroke)
+  );
   const generated = generateMountainSymbols(world, stroke);
   const ids = new Set(world.mountains.map(item => item.id));
   for (const symbol of generated) {
     if (!ids.has(symbol.id)) {
+      delete symbol.suppressed;
       world.mountains.push(symbol);
       ids.add(symbol.id);
     }
@@ -124,6 +128,12 @@ export function commitMountainStroke(world, stroke) {
 }
 
 export function removeUnsupportedMountedSymbols(world, replacementStroke) {
+  if (replacementStroke.type === "forest") {
+    for (const symbol of world.mountains) {
+      if (symbol.sourceId && pointWithinBrush([symbol.x, symbol.y], replacementStroke)) symbol.suppressed = true;
+    }
+    return;
+  }
   if (!["land", "water"].includes(replacementStroke.type)) return;
   for (const symbol of world.mountains) {
     if (!symbol.sourceId || symbol.suppressed) continue;

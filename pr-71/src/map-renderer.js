@@ -1,4 +1,4 @@
-export const palette = Object.freeze({ land: "#e5d3a5", water: "#355b57", ink: "#51402d", road: "#8a5738", river: "#477f8a", forest: "#4f6942", forestBrush: "#647854", mountain: "#806d56", paper: "#f7eedb" });
+export const palette = Object.freeze({ land: "#e5d3a5", water: "#355b57", ink: "#51402d", road: "#8a5738", river: "#477f8a", forest: "#4f6942", forestBrush: "#4f8f52", mountain: "#806d56", paper: "#f7eedb" });
 
 function svgElement(parent, name, attributes = {}) { const node = parent.ownerDocument.createElementNS(parent.namespaceURI, name); for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value); return node; }
 function append(parent, name, attributes = {}) { const node = svgElement(parent, name, attributes); parent.append(node); return node; }

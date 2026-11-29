@@ -2,8 +2,8 @@ import { renderBrushPreview, renderRiverPreview } from "./brush-preview.js";
 import { renderWorld } from "./map-renderer.js";
 import { fitAuthoredMap, panView, zoomView } from "./view-maths.js";
 import { exportWorldBounds, loadWorld, serialiseWorld, validateWorld } from "./world-data.js";
-import { commitMountainStroke, removeUnsupportedMountedSymbols, removeMountainBrushStroke, uniqueStrokeId } from "./terrain-generation.js";
-import { commitForestStroke, removeUnsupportedForestSymbols, removeForestBrushStroke } from "./forest-generation.js";
+import { commitMountainStroke, generateMountainSymbols, pointWithinBrush, removeUnsupportedMountedSymbols, removeMountainBrushStroke, uniqueStrokeId } from "./terrain-generation.js";
+import { commitForestStroke, generateForestSymbols, pointWithinForest, removeUnsupportedForestSymbols, removeForestBrushStroke } from "./forest-generation.js";
 import { addRiver, commitRiverLine, riverDrawSpacing } from "./editor-actions.js";
 
 const storageKey = "living-world-map";
@@ -160,8 +160,122 @@ map.addEventListener("pointerdown", event => {
   event.preventDefault();
 });
 map.addEventListener("auxclick", event => { if (event.button === 1) event.preventDefault(); });
-map.addEventListener("pointermove", event => { const point = mapPoint(event); updateOutline(point); if (gesture?.kind === "river-line") { renderRiverPreview(liveLayer, [gesture.points[0], point]); return; } if (!gesture || event.pointerId !== gesture.pointerId) return; if (gesture.kind === "pan") { const rect = map.getBoundingClientRect(); view = panView(gesture.startView, gesture.startClient, { x: event.clientX, y: event.clientY }, { width: rect.width, height: rect.height }); applyView(); } else if (gesture.kind === "settlement") { const [offsetX, offsetY] = gesture.offset; gesture.settlement.x = Math.round((point[0] - offsetX) * 10) / 10; gesture.settlement.y = Math.round((point[1] - offsetY) * 10) / 10; gesture.node.setAttribute("transform", `translate(${gesture.settlement.x} ${gesture.settlement.y})`); updateRoads(gesture.settlement); } else if (gesture.kind === "river" && inside(point)) { const last = gesture.points.at(-1); const smoothness = Number(document.querySelector("#river-smoothness")?.value ?? 50); if (Math.hypot(point[0] - last[0], point[1] - last[1]) >= riverDrawSpacing(smoothness)) { gesture.points.push(point); renderRiverPreview(liveLayer, gesture.points); } } else if (gesture.kind === "brush" && inside(point)) { const last = gesture.stroke.points.at(-1); if (Math.hypot(point[0] - last[0], point[1] - last[1]) >= 2) { gesture.stroke.points.push(point); renderBrushPreview(liveLayer, gesture.stroke, world); } } });
-function finishGesture(event) { if (gesture?.kind === "river-line") return; if (!gesture || event.pointerId !== gesture.pointerId) return; const completed = gesture; gesture = null; if (completed.kind === "brush") { if (completed.stroke.type === "mountainRange") commitMountainStroke(world, completed.stroke); else if (completed.stroke.type === "forest") commitForestStroke(world, completed.stroke); else { world.brushStrokes.push(completed.stroke); removeUnsupportedMountedSymbols(world, completed.stroke); removeUnsupportedForestSymbols(world, completed.stroke); } } else if (completed.kind === "river") { if (completed.points.length >= 2) addRiver(world, completed.points); else setStatus("River needs at least two points."); } if (completed.kind !== "pan") { syncJSON(); refreshMap(); } setStatus(completed.kind === "river" && completed.points.length >= 2 ? "River added." : modeHelp[mode] ?? ""); }
+map.addEventListener("pointermove", event => {
+  const point = mapPoint(event);
+  updateOutline(point);
+  if (gesture?.kind === "river-line") {
+    renderRiverPreview(liveLayer, [gesture.points[0], point]);
+    return;
+  }
+  if (!gesture || event.pointerId !== gesture.pointerId) return;
+  if (gesture.kind === "pan") {
+    const rect = map.getBoundingClientRect();
+    view = panView(gesture.startView, gesture.startClient, { x: event.clientX, y: event.clientY }, { width: rect.width, height: rect.height });
+    applyView();
+  } else if (gesture.kind === "settlement") {
+    const [offsetX, offsetY] = gesture.offset;
+    gesture.settlement.x = Math.round((point[0] - offsetX) * 10) / 10;
+    gesture.settlement.y = Math.round((point[1] - offsetY) * 10) / 10;
+    gesture.node.setAttribute("transform", `translate(${gesture.settlement.x} ${gesture.settlement.y})`);
+    updateRoads(gesture.settlement);
+  } else if (gesture.kind === "river" && inside(point)) {
+    const last = gesture.points.at(-1);
+    const smoothness = Number(document.querySelector("#river-smoothness")?.value ?? 50);
+    if (Math.hypot(point[0] - last[0], point[1] - last[1]) >= riverDrawSpacing(smoothness)) {
+      gesture.points.push(point);
+      renderRiverPreview(liveLayer, gesture.points);
+    }
+  } else if (gesture.kind === "brush" && inside(point)) {
+    const last = gesture.stroke.points.at(-1);
+    if (Math.hypot(point[0] - last[0], point[1] - last[1]) >= 2) {
+      gesture.stroke.points.push(point);
+      renderBrushPreview(liveLayer, gesture.stroke, world);
+      if (gesture.stroke.type === "mountainRange") {
+        commitMountainStroke(world, gesture.stroke);
+      } else if (gesture.stroke.type === "forest") {
+        commitForestStroke(world, gesture.stroke);
+      }
+      syncJSON();
+    }
+  }
+});
+function finishGesture(event) {
+  if (gesture?.kind === "river-line") return;
+  if (!gesture || event.pointerId !== gesture.pointerId) return;
+  const completed = gesture;
+  gesture = null;
+  if (completed.kind === "brush") {
+    if (completed.stroke.type === "mountainRange") {
+      removeUnsupportedForestSymbols(world, completed.stroke);
+      world.forests = world.forests.filter(symbol => !symbol.sourceId || !pointWithinForest([symbol.x, symbol.y], completed.stroke));
+      commitMountainStroke(world, completed.stroke);
+      const mountainIds = new Set(world.mountains.map(symbol => symbol.id));
+      for (const symbol of generateMountainSymbols(world, completed.stroke)) {
+        if (!mountainIds.has(symbol.id)) {
+          delete symbol.suppressed;
+          world.mountains.push(symbol);
+        }
+      }
+    } else if (completed.stroke.type === "forest") {
+      removeUnsupportedMountedSymbols(world, completed.stroke);
+      for (const symbol of world.mountains) {
+        if (symbol.sourceId && pointWithinBrush([symbol.x, symbol.y], completed.stroke)) symbol.suppressed = true;
+      }
+      commitForestStroke(world, completed.stroke);
+      const forestIds = new Set(world.forests.map(symbol => symbol.id));
+      for (const symbol of generateForestSymbols(world, completed.stroke)) {
+        if (!forestIds.has(symbol.id)) {
+          delete symbol.suppressed;
+          world.forests.push(symbol);
+        }
+      }
+      for (const symbol of world.forests) {
+        if (symbol.sourceId === completed.stroke.id) delete symbol.suppressed;
+      }
+    } else {
+      world.brushStrokes.push(completed.stroke);
+      removeUnsupportedMountedSymbols(world, completed.stroke);
+      removeUnsupportedForestSymbols(world, completed.stroke);
+    }
+  } else if (completed.kind === "river") {
+    if (completed.points.length >= 2) addRiver(world, completed.points);
+    else setStatus("River needs at least two points.");
+  }
+  if (completed.kind !== "pan") {
+    if (completed.kind === "brush" && completed.stroke.type === "forest") {
+      for (const symbol of world.mountains) {
+        if (symbol.sourceId && pointWithinBrush([symbol.x, symbol.y], completed.stroke)) symbol.suppressed = true;
+      }
+      const forestIds = new Set(world.forests.map(symbol => symbol.id));
+      for (const symbol of generateForestSymbols(world, completed.stroke)) {
+        if (!forestIds.has(symbol.id)) {
+          delete symbol.suppressed;
+          world.forests.push(symbol);
+        }
+      }
+      for (const symbol of world.forests) {
+        if (symbol.sourceId === completed.stroke.id) delete symbol.suppressed;
+      }
+    }
+    if (completed.kind === "brush" && completed.stroke.type === "mountainRange") {
+      world.forests = world.forests.filter(symbol => !symbol.sourceId || !pointWithinForest([symbol.x, symbol.y], completed.stroke));
+      const mountainIds = new Set(world.mountains.map(symbol => symbol.id));
+      for (const symbol of generateMountainSymbols(world, completed.stroke)) {
+        if (!mountainIds.has(symbol.id)) {
+          delete symbol.suppressed;
+          world.mountains.push(symbol);
+        }
+      }
+    }
+    syncJSON();
+    refreshMap();
+  }
+  setStatus(completed.kind === "brush"
+    ? modeHelp[mode] ?? ""
+    : completed.kind === "river" && completed.points.length >= 2
+      ? "River added."
+      : modeHelp[mode] ?? "");
+}
 map.addEventListener("pointerup", finishGesture); map.addEventListener("pointercancel", finishGesture); map.addEventListener("pointerleave", () => { if (!gesture) brushOutline.setAttribute("visibility", "hidden"); });
 map.addEventListener("wheel", event => { event.preventDefault(); const [x, y] = mapPoint(event); const factor = event.deltaY < 0 ? .85 : 1.15; const next = zoomView(view, factor, { x, y }); if (next.width >= 40 && next.width <= 100000) { view = next; applyView(); } }, { passive: false });
 document.addEventListener("keydown", event => { if (event.key === "Escape") { if (gesture?.kind === "river-line") { gesture = null; liveLayer?.replaceChildren(); setStatus("River line cancelled."); event.preventDefault(); } else if (pendingPlacement) { event.preventDefault(); cancelPlacement(); } } });

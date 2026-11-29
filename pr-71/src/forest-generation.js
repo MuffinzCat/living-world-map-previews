@@ -110,12 +110,17 @@ export function previewForestLayout(world, stroke) {
   return generateForestSymbols(previewWorld, stroke);
 }
 
+export function replaceMountainSymbolsWithForestStroke(world, stroke) {
+  for (const symbol of world.mountains ?? []) {
+    if (symbol.sourceId && pointWithinForest([symbol.x, symbol.y], stroke)) symbol.suppressed = true;
+  }
+  return world;
+}
+
 export function commitForestStroke(world, stroke) {
   if (!stroke.id) stroke.id = uniqueForestStrokeId(world);
   if (!world.brushStrokes.some(item => item.id === stroke.id)) world.brushStrokes.push(stroke);
-  for (const symbol of world.mountains ?? []) {
-    if (symbol.sourceId && pointWithinBrush([symbol.x, symbol.y], stroke)) symbol.suppressed = true;
-  }
+  replaceMountainSymbolsWithForestStroke(world, stroke);
   const generated = generateForestSymbols(world, stroke);
   const ids = new Set(world.forests.map(item => item.id));
   for (const symbol of generated) {

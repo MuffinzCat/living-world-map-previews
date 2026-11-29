@@ -1,4 +1,5 @@
 import { commitMountainStroke } from "./terrain-generation.js";
+import { commitForestStroke } from "./forest-generation.js";
 export const CURRENT_FORMAT_VERSION = 2;
 
 export const DEFAULT_INITIAL_VIEW = Object.freeze({ x: -600, y: -400, width: 1200, height: 800 });
@@ -225,6 +226,7 @@ export function migrateWorld(input) {
   }
   for (const stroke of world.brushStrokes) {
     if (stroke.type === "mountainRange") commitMountainStroke(world, stroke);
+    if (stroke.type === "forest") commitForestStroke(world, stroke);
   }
 
   if (input.formatVersion === undefined || input.formatVersion === 1) {

@@ -1,6 +1,6 @@
 import { palette, renderBrushStroke } from "./map-renderer.js";
-import { previewMountainLayout, removeUnsupportedMountedSymbols } from "./terrain-generation.js";
-import { previewForestLayout, removeUnsupportedForestSymbols } from "./forest-generation.js";
+import { previewMountainLayout, replaceForestSymbolsWithMountainStroke, removeUnsupportedMountedSymbols } from "./terrain-generation.js";
+import { previewForestLayout, replaceMountainSymbolsWithForestStroke, removeUnsupportedForestSymbols } from "./forest-generation.js";
 
 export function renderBrushPreview(layer, stroke, world) {
   layer.replaceChildren();
@@ -35,9 +35,13 @@ export function renderBrushPreview(layer, stroke, world) {
   }
   if (world) {
     const previewWorld = structuredClone(world);
-    if (["land", "water", "mountainRange", "forest"].includes(stroke.type)) {
+    if (["land", "water"].includes(stroke.type)) {
       removeUnsupportedMountedSymbols(previewWorld, stroke);
       removeUnsupportedForestSymbols(previewWorld, stroke);
+    } else if (stroke.type === "mountainRange") {
+      replaceForestSymbolsWithMountainStroke(previewWorld, stroke);
+    } else if (stroke.type === "forest") {
+      replaceMountainSymbolsWithForestStroke(previewWorld, stroke);
     }
     const suppressedIds = new Set(previewWorld.mountains.filter(item => item.suppressed).map(item => item.id));
     const previewMountainIds = new Set(previewWorld.mountains.map(item => item.id));

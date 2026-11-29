@@ -109,12 +109,17 @@ export function previewMountainLayout(world, stroke) {
   return generateMountainSymbols(previewWorld, stroke);
 }
 
-export function commitMountainStroke(world, stroke) {
-  if (!stroke.id) stroke.id = uniqueStrokeId(world);
-  if (!world.brushStrokes.some(item => item.id === stroke.id)) world.brushStrokes.push(stroke);
+export function replaceForestSymbolsWithMountainStroke(world, stroke) {
   world.forests = (world.forests ?? []).filter(symbol =>
     !symbol.sourceId || !pointWithinBrush([symbol.x, symbol.y], stroke)
   );
+  return world;
+}
+
+export function commitMountainStroke(world, stroke) {
+  if (!stroke.id) stroke.id = uniqueStrokeId(world);
+  if (!world.brushStrokes.some(item => item.id === stroke.id)) world.brushStrokes.push(stroke);
+  replaceForestSymbolsWithMountainStroke(world, stroke);
   const generated = generateMountainSymbols(world, stroke);
   const ids = new Set(world.mountains.map(item => item.id));
   for (const symbol of generated) {

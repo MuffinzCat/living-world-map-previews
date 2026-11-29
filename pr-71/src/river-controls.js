@@ -40,7 +40,7 @@ function refreshHandles() {
     return;
   }
   editControls.hidden = false;
-  removePointButton.disabled = selectedPointIndex === null || river.points.length <= 2;
+  removePointButton.disabled = river.points.length <= 2 || selectedPointIndex === null;
   const layer = document.createElementNS(map.namespaceURI, "g");
   layer.setAttribute("class", "river-edit-layer");
   river.points.forEach((point, index) => {
@@ -64,6 +64,7 @@ function applyEdit(change, message) {
   document.dispatchEvent(new CustomEvent("history-action-finish"));
   status.textContent = message;
   refreshHandles();
+  showToolOptions(riverControls, riverButton);
 }
 
 function updateRiverPath(world, river) {
@@ -89,7 +90,10 @@ function cancelRiver(message = "River operation cancelled.") {
   status.textContent = message;
 }
 
-riverButton.addEventListener("click", () => showToolOptions(riverControls, riverButton));
+riverButton.addEventListener("click", () => {
+  showToolOptions(riverControls, riverButton);
+  refreshHandles();
+});
 cancelButton.addEventListener("click", () => cancelRiver());
 modeSelect.addEventListener("change", () => {
   smoothnessInput.disabled = modeSelect.value !== "draw";
@@ -112,7 +116,12 @@ addPointButton.addEventListener("click", () => {
 });
 
 removePointButton.addEventListener("click", () => {
-  if (!selectedRiverId || selectedPointIndex === null) return;
+  if (!selectedRiverId) return;
+  if (selectedPointIndex === null) {
+    const river = worldData().rivers.find(item => item.id === selectedRiverId);
+    if (!river || river.points.length <= 2) return;
+    selectedPointIndex = Math.floor(river.points.length / 2);
+  }
   applyEdit(world => {
     removeRiverPoint(world, selectedRiverId, selectedPointIndex);
     selectedPointIndex = null;
@@ -123,9 +132,7 @@ document.addEventListener("river-selected", event => {
   selectedRiverId = event.detail.id;
   selectedPointIndex = null;
   refreshHandles();
-  if (selectedRiverId) {
-    showToolOptions(riverControls, document.querySelector('[data-mode="select"]'));
-  }
+  if (selectedRiverId) queueMicrotask(() => showToolOptions(riverControls, riverButton));
 });
 
 document.addEventListener("river-click", event => {
@@ -142,10 +149,22 @@ map.addEventListener("pointerdown", event => {
   const handle = event.composedPath().find(node => node instanceof Element && node.matches(".river-bend-handle"));
   if (!handle) return;
   const index = Number(handle.dataset.bendIndex);
+  const river = worldData().rivers.find(item => item.id === selectedRiverId);
+  if (modeSelect.value === "line" && river && (index === 0 || index === river.points.length - 1)) {
+    document.dispatchEvent(new CustomEvent("river-line-start", {
+      detail: { point: river.points[index], riverId: river.id, endIndex: index }
+    }));
+    event.preventDefault();
+    event.stopPropagation();
+    status.textContent = "Line mode: select an end point to continue.";
+    return;
+  }
   bendGesture = { pointerId: event.pointerId, index };
   selectedPointIndex = bendGesture.index;
   document.dispatchEvent(new CustomEvent("history-action-start"));
   map.setPointerCapture(event.pointerId);
+  editControls.hidden = false;
+  removePointButton.disabled = false;
   refreshHandles();
   event.preventDefault();
   event.stopPropagation();
@@ -166,11 +185,16 @@ map.addEventListener("pointermove", event => {
 
 function finishBend(event) {
   if (!bendGesture || bendGesture.pointerId !== event.pointerId) return;
+  selectedPointIndex = bendGesture.index;
   bendGesture = null;
   document.dispatchEvent(new CustomEvent("history-action-finish"));
   document.dispatchEvent(new CustomEvent("history-restore", { detail: { state: dataOutput.value } }));
   status.textContent = "River bend point moved.";
   refreshHandles();
+  editControls.hidden = false;
+  const river = worldData().rivers.find(item => item.id === selectedRiverId);
+  removePointButton.disabled = !river || river.points.length <= 2 || selectedPointIndex === null;
+  showToolOptions(riverControls, riverButton);
 }
 
 map.addEventListener("pointerup", finishBend);

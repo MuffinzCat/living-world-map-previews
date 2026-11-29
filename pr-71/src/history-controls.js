@@ -3,7 +3,6 @@ import { createHistory } from "./history.js";
 const limitStorageKey = "living-world-map-history-limit";
 const dataOutput = document.querySelector("#world-data");
 const map = document.querySelector("#map");
-const applyButton = document.querySelector("#apply-json");
 const status = document.querySelector("#status");
 let undoButton;
 let redoButton;
@@ -18,9 +17,9 @@ function updateControls() {
   redoButton.disabled = !history.canRedo;
   limitInput.value = String(history.limit);
 }
-function beginAction() {
+function beginAction(event) {
   if (!history || restoring || stateBeforeAction !== null) return;
-  stateBeforeAction = currentState();
+  stateBeforeAction = event?.detail?.state ?? currentState();
 }
 function finishAction() {
   if (!history || restoring || stateBeforeAction === null) return;
@@ -60,7 +59,6 @@ function initialise() {
   map.addEventListener("pointerdown", beginAction, true);
   map.addEventListener("pointerup", () => setTimeout(finishAction));
   map.addEventListener("pointercancel", () => setTimeout(finishAction));
-  applyButton.addEventListener("click", () => { beginAction(); setTimeout(finishAction); }, true);
   document.querySelector("#load").addEventListener("click", () => { beginAction(); setTimeout(finishAction); }, true);
   document.addEventListener("history-action-start", beginAction);
   document.addEventListener("history-action-finish", finishAction);
@@ -80,6 +78,7 @@ function initialise() {
     else if (key === "y") { event.preventDefault(); restore(history.redo(), "Redid last edit."); }
   });
   updateControls();
+  document.documentElement.dataset.historyReady = "true";
 }
 
 const ready = setInterval(() => {

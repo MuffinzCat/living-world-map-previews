@@ -4,6 +4,7 @@ const contentByTrigger = new Map([
   ['button[data-mode="select"]', "selection-controls"],
   ["#brush-mode", "brush-controls"],
   ["#roads-mode", "roads-controls"],
+  ["#river-mode", "river-controls"],
   ["#add-settlement", "placement-controls"],
   ["#add-mountain", "placement-controls"],
 ]);
@@ -34,10 +35,10 @@ export function isToolOptionsVisible(content) {
   return !toolbar.hidden && activeContent === content;
 }
 function syncTriggerStates() {
-  document.querySelectorAll('[aria-controls="tool-options-toolbar"], [aria-controls="brush-controls"], [aria-controls="roads-controls"], [aria-controls="selection-controls"]').forEach(trigger => {
+  document.querySelectorAll('[aria-controls="tool-options-toolbar"], [aria-controls="brush-controls"], [aria-controls="roads-controls"], [aria-controls="river-controls"], [aria-controls="selection-controls"]').forEach(trigger => {
     const open = activeTrigger === trigger;
     trigger.setAttribute("aria-expanded", String(open));
-    if (trigger.id === "roads-mode" || trigger.id === "brush-mode" || trigger.matches("[data-placement]") || trigger.matches('[data-mode="select"]')) {
+    if (trigger.id === "roads-mode" || trigger.id === "river-mode" || trigger.id === "brush-mode" || trigger.matches("[data-placement]") || trigger.matches('[data-mode="select"]')) {
       trigger.setAttribute("aria-pressed", String(open));
     }
   });
